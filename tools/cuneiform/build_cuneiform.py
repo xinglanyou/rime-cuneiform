@@ -64,6 +64,15 @@ EBL_WORDS_URL = "https://www.ebl.lmu.de/api/words?lemmas="
 EBL_SIGNS_ALL_URL = "https://www.ebl.lmu.de/api/signs/all"
 EBL_SIGN_URL = "https://www.ebl.lmu.de/api/signs/"
 EBL_BATCH = 40
+ARIO_URL = "https://oracc.museum.upenn.edu/json/ario.zip"
+
+# Elamite logograms are named after the Elamite reading (EŠŠANA = "king");
+# the sign list stores them under the Sumerian name (LUGAL), so map them.
+ELAMITE_LOGOGAMS = {
+    "EŠŠANA": "LUGAL",
+    "ESSANA": "LUGAL",
+    "ESHANA": "LUGAL",
+}
 
 CUNEIFORM_START = 0x12000
 CUNEIFORM_END = 0x1254F
@@ -246,6 +255,16 @@ def is_cuneiform(ch: str) -> bool:
     return CUNEIFORM_START <= ord(ch) <= CUNEIFORM_END
 
 
+def is_cuneiform_text(text: str) -> bool:
+    """True only for a non-empty string made purely of cuneiform signs.
+
+    Source tables occasionally describe symbols that have no cuneiform code
+    point (Enmerkar's "N"/"X" pages, eBL signs mapped to Linear B or private
+    use area code points).  Such glyphs must never end up in the dictionary.
+    """
+    return bool(text) and all(is_cuneiform(ch) for ch in text)
+
+
 ALLOWED_CODE_CHARS = set(
     "'*+,-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz{|}#"
     "ÀÁÈÉÌÍÙÚÛ×àáèéìíùúûĀāĒēĝĪīŊŋŚśŠšʾḪḫṢṣṬṭ₀₁₂₃₄₅₆₇₈₉"
@@ -263,6 +282,7 @@ DET_GLYPHS = {
     "ki": "𒆠", "m": "𒁹", "f": "𒊩", "mi": "𒊩",
     "giš": "𒄑", "ĝeš": "𒄑", "mušen": "𒄷", "ḫur": "𒄷",
     "kur": "𒆳", "uru": "𒌷", "lu₂": "𒇽", "lú": "𒇽",
+    "diš": "𒁹", "dis": "𒁹",
 }
 
 
@@ -515,7 +535,10 @@ def glyph_from_codepoints(values) -> str:
         except (TypeError, ValueError):
             if isinstance(item, str) and item:
                 glyphs.append(item)
-    return "".join(glyphs)
+    glyph = "".join(glyphs)
+    # eBL maps a few signs to Linear B / private use code points; they cannot
+    # be typed with this schema, so the whole record is discarded.
+    return glyph if is_cuneiform_text(glyph) else ""
 
 
 def build_sign_name_map(chars, repo: Path, ebl_signs) -> dict[str, str]:
@@ -533,7 +556,7 @@ def build_sign_name_map(chars, repo: Path, ebl_signs) -> dict[str, str]:
                 if len(row) < 3:
                     continue
                 glyph = row[0].strip()
-                if not glyph or "\n" in glyph:
+                if not glyph or "\n" in glyph or not is_cuneiform_text(glyph):
                     continue
                 name = row[2].split("\n")[0].strip()
                 for key in sign_name_variants(name):
@@ -555,7 +578,11 @@ def build_value_map(html_values, hittite_path: Path, ebl_signs,
 
     def put(value: str, glyph: str, score: int) -> None:
         value = normalize_apostrophe(value)
-        if not value or not glyph:
+        if not value or not is_cuneiform_text(glyph):
+            return
+        # "x" and "n" are placeholder markers in the sign lists (|BAD.X|),
+        # not readings; registering them would type a literal letter.
+        if value.strip().lower() in {"x", "n"}:
             return
         if score > scores.get(value, -1):
             scores[value] = score
@@ -663,6 +690,9 @@ def render_part(
     part = part.strip(" .")
     if not part:
         return None
+    # In sign names the multiplication marker is spelled X (A.X.X = A×X×X).
+    if part in {"X", "x", "*", "×"}:
+        return "×"
     if part in values:
         return values[part]
     # Readings take precedence over sign-name identity (pe2 is PI, not PE2).
@@ -906,6 +936,67 @@ def parse_hittite_words(table, path: Path, sign_path: Path) -> None:
     print(f"TLHdig: {imported} words")
 
 
+def ensure_elamite_corpus(cache: Path) -> Path | None:
+    """ARIo is the only ORACC project with Elamite text (CC0 JSON export)."""
+    path = cache / "ario.zip"
+    try:
+        ensure_download(ARIO_URL, path)
+    except Exception as error:
+        print(f"ARIo corpus unavailable ({error}); skipping the Elamite layer")
+        return None
+    return path if path.exists() and path.stat().st_size > 100_000 else None
+
+
+def iter_elamite_forms(node):
+    if isinstance(node, dict):
+        form = node.get("f")
+        if isinstance(form, dict) and form.get("lang") == "elx":
+            text = normalize_apostrophe(str(form.get("form", ""))).strip()
+            if text:
+                yield text
+        for value in node.values():
+            yield from iter_elamite_forms(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from iter_elamite_forms(value)
+
+
+def prepare_elamite_form(form: str) -> str:
+    text = form.replace(".", "-")
+    for elamite, sumerian in ELAMITE_LOGOGAMS.items():
+        text = text.replace(elamite, sumerian)
+    return text
+
+
+def parse_elamite_corpus(table, path, values, normalized, sign_names) -> None:
+    if not path or not path.exists():
+        return
+    counts: dict[str, int] = defaultdict(int)
+    with zipfile.ZipFile(path) as archive:
+        for name in archive.namelist():
+            if "/corpusjson/" not in name or not name.endswith(".json"):
+                continue
+            try:
+                data = json.loads(archive.read(name).decode("utf-8"))
+            except Exception:
+                continue
+            for form in iter_elamite_forms(data):
+                counts[form] += 1
+    imported = 0
+    for form, frequency in counts.items():
+        text = render_translit(
+            prepare_elamite_form(form), values, normalized, sign_names
+        )
+        if not text:
+            continue
+        code = re.sub(r"\{[^}]*\}", "", form).strip()
+        if not code:
+            continue
+        add_lexeme(table, text, code, 620 + min(180, frequency * 20))
+        imported += 1
+    print(f"ARIo Elamite: {imported} of {len(counts)} forms")
+
+
 def parse_ebl_words(table, path: Path, values, normalized, sign_names) -> None:
     if not path.exists():
         return
@@ -1122,6 +1213,8 @@ def parse_enmerkar_html(repo: Path) -> dict[str, list[str]]:
         if not m:
             continue
         glyph = normalize_apostrophe(m.group(1).strip())
+        if not is_cuneiform_text(glyph):
+            continue
         for raw in val_re.findall(text):
             value = normalize_apostrophe(raw.strip())
             if value and value not in values[glyph] and is_reading(value):
@@ -1301,6 +1394,13 @@ def build(cache: Path, output: Path, with_ebl: bool = False) -> None:
     if epsd2_path:
         parse_epsd2(table, epsd2_path, value_map, normalized_values, sign_names)
     parse_hittite_words(table, hittite_words_path, hittite_path)
+    parse_elamite_corpus(
+        table,
+        ensure_elamite_corpus(cache),
+        value_map,
+        normalized_values,
+        sign_names,
+    )
     if with_ebl:
         ebl_words_path = ensure_ebl_words(cache)
         if ebl_words_path:
@@ -1310,13 +1410,21 @@ def build(cache: Path, output: Path, with_ebl: bool = False) -> None:
 
     add_curated(table)
 
+    source_lines = [
+        "# Sources: Unicode UCD, Enmerkar (MIT), ORACC ePSD2/OSL (CC BY-SA),",
+        "#          ORACC ARIo Elamite corpus (CC0 export; CC BY-SA 3.0 editions),",
+        "#          TLHdig / cuneiform.hittites.org (CC BY 4.0), curated Elamite.",
+    ]
+    if with_ebl:
+        source_lines.append(
+            "#          eBL (https://www.ebl.lmu.de) - private build, do not redistribute."
+        )
     lines = [
         "# Rime dictionary: Cuneiform",
         "# encoding: utf-8",
         "#",
         "# Generated by tools/cuneiform/build_cuneiform.py.  Do not edit by hand.",
-        "# Sources: Unicode UCD, Enmerkar (MIT), ORACC ePSD2/OSL (CC BY-SA),",
-        "#          TLHdig / cuneiform.hittites.org (CC BY 4.0), curated Elamite.",
+        *source_lines,
         "# License: CC BY-SA 4.0 (see README.md and LICENSE).",
         "#",
         "# Columns: text<TAB>code<TAB>weight",

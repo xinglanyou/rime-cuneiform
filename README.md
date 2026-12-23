@@ -4,7 +4,8 @@
 输出 Unicode 楔形文字（U+12000–U+1254F），并附带一个只输出转写文本的方案。
 
 词库由公开学术数据生成：苏美尔语取自 ORACC ePSD2，赫梯语取自 TLHdig，
-符号值与阿卡德语读音取自 Enmerkar / OSL 音节表，另含人工整理的埃兰语层。
+埃兰语取自 ORACC ARIo 语料，符号值与阿卡德语读音取自 Enmerkar / OSL 音节表，
+另含人工整理的埃兰语层。
 
 > A Rime input schema for Sumerian, Akkadian, Elamite and Hittite cuneiform.
 > Type Assyriological transliteration, get Unicode cuneiform.
@@ -33,7 +34,8 @@
 - **楔形数字**：`n60` 等直接符号，`#123` 由 Lua 转换为六十进制楔形数字，
   另含埃兰数字与古亚述分数。
 - **多语词库**：苏美尔语（ePSD2 全量）、赫梯语（TLHdig 全量）、
-  阿卡德语与通用符号值（Enmerkar/OSL 音节表 + 常用词层）、埃兰语（人工整理）。
+  埃兰语（ARIo 阿契美尼德王室铭文语料 + 人工整理词层）、
+  阿卡德语与通用符号值（Enmerkar/OSL 音节表 + 常用词层）。
 - **确定性候选**：默认禁用用户词典，同音符号顺序跨会话可复现。
 
 ---
@@ -335,6 +337,7 @@ puhu         → 𒌉     子
 | [Unicode Character Database](https://www.unicode.org/Public/UCD/latest/ucd/) | 字符名、码位、数字符号 | [Unicode License v3](https://www.unicode.org/license.txt) | 保留版权与许可声明 |
 | [ORACC ePSD2](https://oracc.museum.upenn.edu/epsd2/JSON/index.html) | 苏美尔语词头、形态、转写 | 数据文件标注 CC0；ORACC 站点默认 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | 署名、相同方式共享 |
 | [ORACC Sign List (OSL)](https://oracc.museum.upenn.edu/osl/signlist/) | 符号值、复合符号名、ASCII 替换规范 | 数据文件标注 CC0；站点默认 CC BY-SA 3.0 | 署名、相同方式共享 |
+| [ORACC ARIo](https://oracc.museum.upenn.edu/ario/) | 阿契美尼德王室铭文的埃兰语词形（466 个） | JSON 导出标注 CC0；单篇 edition credits 为 CC BY-SA 3.0 | 署名 ARIo 与 ORACC |
 | [Enmerkar](https://github.com/eggrobin/Enmerkar) | `sign_list.csv`、阿卡德音节表 | [MIT](https://github.com/eggrobin/Enmerkar/blob/master/LICENSE)（Microsoft） | 保留版权与许可声明 |
 | [TLHdig](https://zenodo.org/records/20328284)（DOI [10.5281/zenodo.20328284](https://doi.org/10.5281/zenodo.20328284)） | 赫梯语词表与符号序列 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 署名、注明出处 |
 | [É.DUB.BA / cuneiform.hittites.org](https://cuneiform.hittites.org/) | 赫梯符号 HZL 编号与符号值聚合 | 数据来自 TLHdig，CC BY 4.0 | 署名 TLHdig 与 É.DUB.BA |
@@ -370,8 +373,9 @@ eBL 的 [Akkadian Dictionary 说明页](https://www.ebl.lmu.de/about/dictionary)
 
 ### 4. 引用
 
-发行词库规模：497,216 条编码，109,075 个唯一文本。其中 ePSD2 提供
-15,725 个词头、122,466 条形态，TLHdig 提供 14,386 个词。
+发行词库规模：489,065 条编码，107,416 个唯一文本。其中 ePSD2 提供
+15,888 个词头、123,842 条形态，TLHdig 提供 14,386 个词，ARIo 提供
+466 个埃兰语词形。
 
 引用本仓库：
 
@@ -406,7 +410,8 @@ python3 tools/cuneiform/build_cuneiform.py
 1. 下载 UnicodeData；
 2. 克隆 Enmerkar；
 3. 下载赫梯符号与词表；
-4. 下载 ePSD2（约 213 MB）。
+4. 下载 ePSD2（约 213 MB）；
+5. 下载 ARIo 埃兰语语料（约 3 MB，失败时跳过该层）。
 
 也可以指定已有缓存与输出路径：
 
@@ -464,7 +469,7 @@ luac -p lua/cuneiform/*.lua      # 或 texlua -e 'assert(loadfile(...))'
 
 ## 致谢
 
-感谢 Rime 社区；感谢 ORACC/ePSD2 与 OSL、TLHdig 与 É.DUB.BA、
+感谢 Rime 社区；感谢 ORACC/ePSD2、OSL 与 ARIo、TLHdig 与 É.DUB.BA、
 Enmerkar 的维护者公开数据与工具。本方案不是上述项目的官方发布，
 符号值、词条与候选排序仅供参考。
 
