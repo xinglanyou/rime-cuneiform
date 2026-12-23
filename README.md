@@ -54,7 +54,7 @@
 ### 1. 取得文件
 
 ```bash
-git clone https://github.com/OWNER/rime-cuneiform.git
+git clone https://github.com/xinglanyou/rime-cuneiform.git
 ```
 
 ### 2. 复制到 Rime 用户目录
