@@ -1,0 +1,26 @@
+# Build cache and downloaded source data
+sources/
+rime-cuneiform-sources/
+epsd2.zip
+ebl_words_all.json
+ebl_words_details.json
+ebl_signs_all.json
+ebl_signs_details.json
+hittite_signs.json
+hittite_words.json
+UnicodeData.txt
+
+# Rime build artifacts / user data
+build/
+*.userdb/
+*.bin
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

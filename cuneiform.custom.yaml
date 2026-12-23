@@ -1,0 +1,21 @@
+# Rime custom settings for Cuneiform
+# encoding: utf-8
+
+patch:
+  # 每页候选数
+  "menu/page_size": 9
+
+  # 固定禁用用户词典，保证同音符号候选顺序可复现
+  "translator/enable_user_dict": false
+
+  # 禁用自动上屏（用户按空格或回车确认；数字键属于编码字符）
+  "speller/auto_select": false
+
+  # 禁用自动选择唯一候选
+  "speller/auto_select_unique_candidate": false
+
+  # 启用输入补全提示
+  "translator/enable_completion": true
+
+  # 词频提示数
+  "translator/spelling_hints": 10

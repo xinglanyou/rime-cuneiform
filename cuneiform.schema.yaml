@@ -1,0 +1,58 @@
+# Rime schema: Cuneiform (Sumero-Akkadian, Elamite, Hittite)
+# encoding: utf-8
+#
+# 楔形文字输入方案 2.0
+# 以亚述学转写为输入码，输出 Unicode 楔形文字。
+# 支持苏美尔语、阿卡德语、埃兰语、赫梯语常见符号值与词符；
+# 支持 OSL/亚述学 ASCII 替换（sz=š, s,=ṣ, t,=ṭ, j=ŋ, '=ʾ, 0-9=₀-₉）；
+# 支持 #123 六十进制数字转换与 Unicode 数字符号。
+
+schema:
+  schema_id: cuneiform
+  name: "楔形文字"
+  version: "2.0.0"
+  author:
+    - "RIME-Cuneiform"
+  description: |
+    苏美尔-阿卡德-埃兰-赫梯楔形文字输入方案。
+    输入亚述学转写（如 an, lugal, szar, s,a, t,a, ja, a2），
+    输出 Unicode 楔形文字（U+12000–U+1254F）。
+    数字以 # 开头输入，如 #123 输出六十进制楔形数字。
+    另配“楔形转写”方案，可将 ASCII 转写转换为 š/ṣ/ṭ/ŋ/ʾ/下标数字。
+
+switches:
+  - name: ascii_mode
+    reset: 0
+    states: [ 楔形, 西文 ]
+
+engine:
+  processors:
+    - ascii_composer
+    - speller
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - table_translator
+    - lua_translator@*cuneiform.number
+    - echo_translator
+  filters:
+    - uniquifier
+
+speller:
+  alphabet: "'*+,-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz{|}#ÀÁÈÉÌÍÙÚÛ×àáèéìíùúûĀāĒēĝĪīŊŋŚśŠšʾḪḫṢṣṬṭ₀₁₂₃₄₅₆₇₈₉"
+  delimiter: " "
+
+translator:
+  dictionary: cuneiform
+  db_class: tabledb
+  # 固定禁用用户词典：同音符号顺序只由词库权重决定，避免个人调频改变
+  # aš/a₂ 等转写索引对应的首候选。需要个人调频时可在 custom 中改为 true。
+  enable_user_dict: false
+  user_dict: cuneiform_user
+  enable_completion: true
+  spelling_hints: 10

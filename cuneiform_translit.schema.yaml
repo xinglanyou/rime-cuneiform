@@ -1,0 +1,45 @@
+# Rime schema: Cuneiform transliteration output
+# encoding: utf-8
+#
+# 楔形转写方案
+# 输入 ASCII 转写，输出带亚述学专用字母的 Unicode 转写文本：
+#   sz -> š, s, -> ṣ, t, -> ṭ, j -> ŋ, h -> ḫ, ss -> ś, ' -> ʾ,
+#   0-9 -> ₀-₉, * -> ×
+# 用 ~ 转义下一个字符，可输出原始 ASCII。
+
+schema:
+  schema_id: cuneiform_translit
+  name: "楔形转写"
+  version: "2.0.0"
+  author:
+    - "RIME-Cuneiform"
+  description: |
+    亚述学转写输出方案。
+    输入 sza 得 ša，s,a 得 ṣa，t,a 得 ṭa，ja 得 ŋa，a2 得 a₂，
+    'a 得 ʾa；输入 #123 可得到六十进制楔形数字。
+
+switches:
+  - name: ascii_mode
+    reset: 0
+    states: [ 转写, 西文 ]
+
+engine:
+  processors:
+    - ascii_composer
+    - speller
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - lua_translator@*cuneiform.translit
+    - lua_translator@*cuneiform.number
+  filters:
+    - uniquifier
+
+speller:
+  alphabet: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'`,.-*/+~=():;[]{}<>?!_|@%&$#šŠṣṢṭṬḫḪŋŊśŚʾ×āĀēĒīĪūŪÛáÁéÉíÍúÚàÀèÈìÌùÙ₀₁₂₃₄₅₆₇₈₉"
+  delimiter: " "

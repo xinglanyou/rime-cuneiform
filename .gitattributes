@@ -1,0 +1,11 @@
+# Normalize text files to LF so the same files work on Windows, macOS and Linux.
+* text=auto eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.lua text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+
+# The generated dictionary is large; keep diffs usable.
+cuneiform.dict.yaml -diff linguist-generated
