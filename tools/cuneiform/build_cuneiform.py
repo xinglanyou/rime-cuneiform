@@ -10,11 +10,14 @@ Data sources
 * ORACC Sign List (OSL) / ePSD2 conventions - ASCII transliteration aliases,
   sign names and compound-sign notation.
 * Hittite signs (https://cuneiform.hittites.org/data/signs.json) and words,
-  derived from TLHdig (Zenodo record 20328284).
-* ORACC ePSD2 (full lexicon: headwords, forms, transliterations).
-* eBL (https://www.ebl.lmu.de) - full Akkadian lexicon, logograms and sign
-  Unicode values.
+  derived from TLHdig (Zenodo record 20328284, CC BY 4.0).
+* ORACC ePSD2 (full lexicon: headwords, forms, transliterations, CC BY-SA 3.0).
 * A small curated Elamite layer (Elamite values and Elamite numeric signs).
+
+eBL (https://www.ebl.lmu.de) is *not* used by default: the eBL dictionary
+states that its contents may not be reproduced without the publisher's
+permission.  Pass --with-ebl to build a private dictionary with the eBL
+Akkadian layer; do not redistribute the result.
 
 The generated dictionary is intentionally data-driven: run this script again
 after updating the sources instead of editing cuneiform.dict.yaml by hand.
@@ -23,6 +26,7 @@ Usage
 -----
     py tools/cuneiform/build_cuneiform.py
     py tools/cuneiform/build_cuneiform.py --cache D:\\rime-sources
+    py tools/cuneiform/build_cuneiform.py --with-ebl   # private use only
 
 The cache directory may contain UnicodeData.txt, Enmerkar/, hittite_signs.json,
 hittite_words.json, epsd2.zip, ebl_words_details.json and
@@ -65,6 +69,7 @@ CUNEIFORM_START = 0x12000
 CUNEIFORM_END = 0x1254F
 
 SUBSCRIPT = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+ASCII_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 
 # Tokens that occur in Enmerkar's source comments but are not readings.
 STOPWORDS = {
@@ -543,7 +548,8 @@ def build_sign_name_map(chars, repo: Path, ebl_signs) -> dict[str, str]:
     return mapping
 
 
-def build_value_map(html_values, hittite_path: Path, ebl_signs) -> dict[str, str]:
+def build_value_map(html_values, hittite_path: Path, ebl_signs,
+                    sign_names: dict[str, str] | None = None) -> dict[str, str]:
     values: dict[str, str] = {}
     scores: dict[str, int] = {}
 
@@ -554,6 +560,12 @@ def build_value_map(html_values, hittite_path: Path, ebl_signs) -> dict[str, str
         if score > scores.get(value, -1):
             scores[value] = score
             values[value] = glyph
+        # Editions write index 2/3 as an acute/grave accent (pé = pe₂).
+        # Register the ASCII-index spelling as well so pe2/kán resolve.
+        for alias in index_aliases(value):
+            if alias != value and score - 5 > scores.get(alias, -1):
+                scores[alias] = score - 5
+                values[alias] = glyph
 
     for glyph, readings in html_values.items():
         for rank, reading in enumerate(readings):
@@ -583,13 +595,20 @@ def build_value_map(html_values, hittite_path: Path, ebl_signs) -> dict[str, str
                 value += normalize_digits(str(sub_index))
             put(value, glyph, 500)
 
+    # Sign names also work as readings for index-bearing signs (LU2, PE2),
+    # which the syllabary pages do not always list with digits.
+    if sign_names:
+        for name, glyph in sign_names.items():
+            put(name, glyph, 320)
+
     ordered = sorted(values.items(), key=lambda item: -scores[item[0]])
     return dict(ordered)
 
 
 def normalize_value(value: str) -> str:
     value = normalize_apostrophe(value).lower()
-    value = normalize_digits(value)
+    # Keep homophone indices: lu₂ and lu2 must both normalize to "lu2".
+    value = value.translate(ASCII_DIGITS)
     value = value.replace("š", "s").replace("ṣ", "s").replace("ṭ", "t")
     value = value.replace("ḫ", "h").replace("ŋ", "n").replace("ś", "s")
     value = value.replace("ĝ", "g")
@@ -628,6 +647,13 @@ def syllabify_value(text: str, normalized: dict[str, str]) -> list[str] | None:
     return glyphs
 
 
+def ascii_to_unicode(text: str) -> str:
+    """Map OSL ASCII digraphs back to Unicode transliteration letters."""
+    text = text.replace("s,", "ṣ").replace("t,", "ṭ")
+    text = text.replace("sz", "š").replace("ss", "ś")
+    return text
+
+
 def render_part(
     part: str,
     values: dict[str, str],
@@ -639,17 +665,31 @@ def render_part(
         return None
     if part in values:
         return values[part]
-    if part in sign_names:
-        return sign_names[part]
+    # Readings take precedence over sign-name identity (pe2 is PI, not PE2).
     key = normalize_value(part)
     if key in normalized:
         return normalized[key]
+    # ASCII/OSL spellings: szum -> šum, s,a -> ṣa, t,a -> ṭa.
+    ascii_key = normalize_value(ascii_to_unicode(part))
+    if ascii_key in normalized:
+        return normalized[ascii_key]
+    # Sign names are keyed with subscript digits (LU₂); accept LU2 as well.
+    for name in (part, part.translate(SUBSCRIPT), part.upper(),
+                 part.translate(SUBSCRIPT).upper()):
+        if name in sign_names:
+            return sign_names[name]
     for variant in sign_name_variants(part):
         if variant in sign_names:
             return sign_names[variant]
     syllables = syllabify_value(part, normalized)
     if syllables:
         return "".join(syllables)
+    # Last resort: ignore an index digit the syllabary does not know.
+    stripped = re.sub(r"[0-9₀-₉]", "", part)
+    if stripped and stripped != part:
+        syllables = syllabify_value(stripped, normalized)
+        if syllables:
+            return "".join(syllables)
     return None
 
 
@@ -944,7 +984,8 @@ def ensure_download(url: str, path: Path) -> None:
 
 
 def ensure_enmerkar(repo: Path) -> None:
-    if (repo / "sign_list.csv").exists():
+    # Recent Enmerkar revisions ship the syllabary pages without sign_list.csv.
+    if (repo / "syllabary" / "akk").is_dir() or (repo / "sign_list.csv").exists():
         return
     repo.parent.mkdir(parents=True, exist_ok=True)
     print(f"clone {ENMERKAR_URL}")
@@ -1223,7 +1264,7 @@ def add_curated(table) -> None:
         add_entry(table, text, code, weight)
 
 
-def build(cache: Path, output: Path) -> None:
+def build(cache: Path, output: Path, with_ebl: bool = False) -> None:
     unicode_path = cache / "UnicodeData.txt"
     enmerkar_repo = cache / "Enmerkar"
     hittite_path = cache / "hittite_signs.json"
@@ -1249,23 +1290,23 @@ def build(cache: Path, output: Path) -> None:
     parse_enmerkar_csv(table, enmerkar_repo)
     parse_hittite(table, hittite_path)
 
-    # Full lexical layers: ePSD2 (Sumerian), eBL (Akkadian) and TLHdig
-    # (Hittite).  Transliterations are rendered through the combined
-    # Enmerkar/Hittite/eBL sign-value table.
-    ebl_signs = ensure_ebl_signs(cache)
+    # Lexical layers: ePSD2 (Sumerian) and TLHdig (Hittite).  The eBL layer
+    # is opt-in only: its dictionary may not be redistributed.
+    ebl_signs = ensure_ebl_signs(cache) if with_ebl else []
     sign_names = build_sign_name_map(chars, enmerkar_repo, ebl_signs)
-    value_map = build_value_map(html_values, hittite_path, ebl_signs)
+    value_map = build_value_map(html_values, hittite_path, ebl_signs, sign_names)
     normalized_values = build_normalized_values(value_map)
 
     epsd2_path = ensure_epsd2(cache)
     if epsd2_path:
         parse_epsd2(table, epsd2_path, value_map, normalized_values, sign_names)
     parse_hittite_words(table, hittite_words_path, hittite_path)
-    ebl_words_path = ensure_ebl_words(cache)
-    if ebl_words_path:
-        parse_ebl_words(
-            table, ebl_words_path, value_map, normalized_values, sign_names
-        )
+    if with_ebl:
+        ebl_words_path = ensure_ebl_words(cache)
+        if ebl_words_path:
+            parse_ebl_words(
+                table, ebl_words_path, value_map, normalized_values, sign_names
+            )
 
     add_curated(table)
 
@@ -1274,8 +1315,9 @@ def build(cache: Path, output: Path) -> None:
         "# encoding: utf-8",
         "#",
         "# Generated by tools/cuneiform/build_cuneiform.py.  Do not edit by hand.",
-        "# Sources: Unicode UCD, Enmerkar/OSL, ePSD2, eBL, TLHdig signs and",
-        "#          words, Elamite layer (curated), RIME cuneiform schema.",
+        "# Sources: Unicode UCD, Enmerkar (MIT), ORACC ePSD2/OSL (CC BY-SA),",
+        "#          TLHdig / cuneiform.hittites.org (CC BY 4.0), curated Elamite.",
+        "# License: CC BY-SA 4.0 (see README.md and LICENSE).",
         "#",
         "# Columns: text<TAB>code<TAB>weight",
         "---",
@@ -1315,8 +1357,11 @@ def main() -> int:
                         help="directory containing UnicodeData.txt, Enmerkar/, hittite_signs.json")
     parser.add_argument("--out", type=Path, default=rime_dir / "cuneiform.dict.yaml",
                         help="output dictionary path")
+    parser.add_argument("--with-ebl", action="store_true",
+                        help="include the eBL Akkadian layer (private use only; "
+                             "the eBL dictionary may not be redistributed)")
     args = parser.parse_args()
-    build(args.cache, args.out)
+    build(args.cache, args.out, with_ebl=args.with_ebl)
     return 0
 
 

@@ -1,4 +1,4 @@
-MIT License
+MIT License (source code)
 
 Copyright (c) 2026 RIME-Cuneiform contributors
 
@@ -20,9 +20,35 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
----
+================================================================================
+Generated dictionary: CC BY-SA 4.0
+================================================================================
 
-Note: the generated dictionary (cuneiform.dict.yaml) is derived from third-party
-scholarly datasets (ePSD2, eBL, TLHdig, Enmerkar, OSL, Unicode UCD). This MIT
-license applies to the code in this repository, not to those source datasets;
-their original licenses and attribution requirements continue to apply.
+cuneiform.dict.yaml is a derivative work of the following datasets and is
+licensed under the Creative Commons Attribution-ShareAlike 4.0 International
+License (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+
+Attribution:
+
+* ORACC / ePSD2 and the ORACC Sign List (OSL).
+  The distributed JSON files are marked CC0; the ORACC site default is
+  CC BY-SA 3.0. This project conservatively releases the derived dictionary
+  under CC BY-SA 4.0 and keeps the attribution below.
+  https://oracc.museum.upenn.edu/epsd2/JSON/index.html
+  https://oracc.museum.upenn.edu/osl/signlist/
+* Thesaurus Linguarum Hethaeorum digitalis (TLHdig), Beta Version 0.3,
+  CC BY 4.0. https://doi.org/10.5281/zenodo.20328284
+  Hittite sign aggregation by É.DUB.BA, https://cuneiform.hittites.org/
+* Enmerkar sign list and syllabary, MIT License, Microsoft Corporation.
+  https://github.com/eggrobin/Enmerkar
+* Unicode Character Database, Unicode License v3.
+  https://www.unicode.org/license.txt
+
+The eBL (electronic Babylonian Library) dictionary is NOT included in the
+released dictionary: its contents may not be reproduced without the
+publisher's permission. Builds made with --with-ebl are for private use only
+and must not be redistributed.
+
+If you redistribute cuneiform.dict.yaml or a modified version of it, you must
+keep the attribution above, indicate your changes, and license the result
+under CC BY-SA 4.0.
